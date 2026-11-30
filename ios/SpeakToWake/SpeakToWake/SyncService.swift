@@ -21,6 +21,7 @@ final class SyncService {
         running = true
         defer { running = false }
         do {
+            try await erasePendingLanguages()
             try await pull(context)
             try await push(context, userID: userID)
             try? context.save()
@@ -28,6 +29,26 @@ final class SyncService {
             lastError = nil
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    // MARK: Erase a language (switching languages erases the old one's progress)
+
+    /// Languages whose account copy still has to be erased. Kept until the server
+    /// confirms, so an offline switch can't bring the old progress back on the next sync.
+    static var pendingErase: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "pendingEraseLanguages") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "pendingEraseLanguages") }
+    }
+
+    private func erasePendingLanguages() async throws {
+        let auth = AuthService.shared
+        for code in Self.pendingErase {
+            let prefix = "\(code):*".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+            try await auth.database("pack_progress?language=eq.\(code)", method: "DELETE")
+            try await auth.database("review_states?word_id=like.\(prefix)", method: "DELETE")
+            try await auth.database("attempts?word_id=like.\(prefix)", method: "DELETE")
+            Self.pendingErase.removeAll { $0 == code }
         }
     }
 

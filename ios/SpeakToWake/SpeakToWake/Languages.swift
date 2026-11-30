@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// A language Mingo teaches, or will. Mandarin, Korean and Japanese have words;
@@ -47,14 +48,21 @@ struct LanguageOption: Identifiable, Hashable {
 }
 
 /// Cards for each language; available ones can be picked, the rest say "Coming soon".
+///
+/// Switching is free, but you learn one language at a time: switching erases the
+/// progress of the language you leave, after asking.
 struct LanguageList: View {
     @AppStorage(AppSettings.Key.language) private var selected = "zh-CN"
+    @Environment(\.modelContext) private var modelContext
+    @Query private var packs: [PackProgress]
+    @Query private var reviews: [ReviewState]
+    @State private var pendingSwitch: LanguageOption?
 
     var body: some View {
         VStack(spacing: 12) {
             ForEach(LanguageOption.all) { language in
                 Button {
-                    selected = language.id
+                    choose(language)
                 } label: {
                     row(language)
                 }
@@ -62,6 +70,51 @@ struct LanguageList: View {
                 .disabled(!language.available)
             }
         }
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { pendingSwitch != nil },
+                                                               set: { if !$0 { pendingSwitch = nil } }),
+                            titleVisibility: .visible) {
+            Button("Erase and switch", role: .destructive) {
+                if let target = pendingSwitch { switchErasing(to: target) }
+            }
+            Button("Cancel", role: .cancel) { pendingSwitch = nil }
+        } message: {
+            Text(confirmMessage)
+        }
+    }
+
+    private var current: LanguageOption { LanguageOption.option(for: selected) }
+    private var learnedSections: Int { packs.forLanguage(current.id).count { $0.learnedAt != nil } }
+    private var wordsInReview: Int { reviews.forLanguage(current.id).count }
+
+    private var confirmTitle: String { "Switch to \(pendingSwitch?.name ?? "")?" }
+    private var confirmMessage: String {
+        let sections = learnedSections == 1 ? "1 section" : "\(learnedSections) sections"
+        let words = wordsInReview == 1 ? "1 word" : "\(wordsInReview) words"
+        return "Mingo teaches one language at a time. Switching erases your \(current.name) progress " +
+            "(\(sections) learned, \(words) in review). This can't be undone."
+    }
+
+    private func choose(_ language: LanguageOption) {
+        guard language.available, language.id != current.id else { return }
+        if learnedSections == 0 && wordsInReview == 0 {
+            selected = language.id
+        } else {
+            pendingSwitch = language
+        }
+    }
+
+    private func switchErasing(to language: LanguageOption) {
+        let old = current.id
+        for row in packs.forLanguage(old) { modelContext.delete(row) }
+        for row in reviews.forLanguage(old) { modelContext.delete(row) }
+        let attempts = (try? modelContext.fetch(FetchDescriptor<Attempt>())) ?? []
+        for row in attempts.forLanguage(old) { modelContext.delete(row) }
+        try? modelContext.save()
+        // The account copy is erased on the next sync (right away when online).
+        if !SyncService.pendingErase.contains(old) { SyncService.pendingErase.append(old) }
+        selected = language.id
+        pendingSwitch = nil
+        Task { await SyncService.shared.sync(modelContext) }
     }
 
     private func row(_ language: LanguageOption) -> some View {
@@ -117,7 +170,7 @@ struct LanguagePickerView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Your progress in each language is kept, so you can switch back any time. Your alarm asks words in the language picked here.")
+                    Text("Mingo teaches one language at a time. Switching is free, but it erases your progress in the language you leave. Your alarm asks words in the language picked here.")
                         .foregroundStyle(Theme.muted)
                     LanguageList()
                 }

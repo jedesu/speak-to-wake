@@ -187,9 +187,9 @@ Verb words accept their polite form only through `alternates` (먹다 / 먹어�
    alarm asks words in the current language.
 
 ## Open questions for the user
-- Free tier: one language only, as in the plan? The picker currently lets anyone
-  switch. Switching could stay free (progress is kept per language) while
-  learning two at once is Pro.
+- ~~Free tier: one language only?~~ Decided (Nov 2026): switching is free for everyone, but
+  it erases the progress of the language you leave, after a confirmation (`LanguageList`
+  in `Languages.swift`; the account copy is erased on the next sync).
 - Japanese quizzes: kana under kanji, or kana only (step 5)?
 - Levels 2-3 for Korean and Japanese: same process (`build_lang.py` with a
   `## hsk2-..` section per pack). They'd show as "Level 2-3", which doesn't match
