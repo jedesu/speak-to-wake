@@ -9,6 +9,7 @@ struct AlarmTabView: View {
     private var configs: [AlarmConfig]
     @Query private var progress: [PackProgress]
     @AppStorage(AppSettings.Key.language) private var languageCode = "zh-CN"
+    @AppStorage(AppSettings.Key.demoMode) private var demoMode = false
 
     private var controller = AlarmController.shared
     @State private var volume = VolumeMonitor()
@@ -20,6 +21,9 @@ struct AlarmTabView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     header
+                    if demoMode {
+                        demoCard
+                    }
                     if controller.authorization == .denied {
                         tip("exclamationmark.triangle.fill", "Alarms are off for Mingo",
                             "Turn them on in Settings → Apps → Mingo.")
@@ -70,10 +74,38 @@ struct AlarmTabView: View {
             }
             .task {
                 await controller.sync(configs)
+                // Alarms set before the sound changed (e.g. the default) still have the old one.
+                let key = "scheduledAlarmSound"
+                if UserDefaults.standard.string(forKey: key) != AlarmSoundOption.current.rawValue {
+                    await controller.rescheduleAll(configs)
+                    UserDefaults.standard.set(AlarmSoundOption.current.rawValue, forKey: key)
+                }
             }
             .onAppear { volume.start() }
             .onDisappear { volume.stop() }
         }
+    }
+
+    /// Demo mode: open the wake-up questions now, quietly, without waiting for an alarm.
+    private var demoCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "play.circle.fill").foregroundStyle(Theme.accent)
+                Text("Demo").font(.headline)
+                Spacer()
+                Text("Quiet sound").font(.caption.bold()).foregroundStyle(Theme.muted)
+            }
+            Text("Shows what happens when the alarm rings: answer \(AppSettings.promptsPerWake) questions to turn it off.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            Button {
+                controller.runDemoAlarm()
+            } label: {
+                Label("Run demo alarm", systemImage: "alarm.waves.left.and.right")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+        }
+        .card(padding: 18)
     }
 
     private var header: some View {
@@ -199,6 +231,8 @@ struct AlarmEditView: View {
     @State private var time = Calendar.current.date(from: DateComponents(hour: 7, minute: 0)) ?? .now
     @State private var weekdays: Set<Int> = []
     @State private var label = ""
+    /// One sound for all alarms (AlarmSoundOption); changing it here changes it everywhere.
+    @AppStorage(AppSettings.Key.alarmSound) private var alarmSound = AlarmSoundOption.standard.rawValue
 
     var body: some View {
         NavigationStack {
@@ -244,6 +278,26 @@ struct AlarmEditView: View {
                                 .foregroundStyle(Theme.text)
                         }
                         .frame(minHeight: 32)
+                        Rectangle().fill(Theme.toggleOff).frame(height: 1)
+                        NavigationLink {
+                            ScrollView { AlarmSoundPicker().padding(18) }
+                                .background(Theme.ground)
+                                .navigationTitle("Sound")
+                        } label: {
+                            HStack {
+                                Text("Sound").font(.headline)
+                                Spacer()
+                                Text(AlarmSoundOption(rawValue: alarmSound)?.name ?? "")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(Theme.muted)
+                                Image(systemName: "chevron.right")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(Theme.muted)
+                            }
+                            .frame(minHeight: 32)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
                     }
                     .card(padding: 18)
 

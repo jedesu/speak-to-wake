@@ -96,6 +96,12 @@ struct LanguageList: View {
 
     private func choose(_ language: LanguageOption) {
         guard language.available, language.id != current.id else { return }
+        if AppSettings.demoMode {
+            // Demo: switch straight away and show ready-made progress in the new language.
+            selected = language.id
+            Task { await DemoData.loadProgress(into: modelContext) }
+            return
+        }
         if learnedSections == 0 && wordsInReview == 0 {
             selected = language.id
         } else {

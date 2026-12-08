@@ -14,6 +14,8 @@ enum AppSettings {
         static let learnMode = "learnMode"
         static let demoMode = "demoMode"
         static let language = "language"
+        /// `AlarmSoundOption` raw value.
+        static let alarmSound = "alarmSound"
         /// Days a wake-up challenge was passed, as `Day.ordinal`s (for streaks and tokens).
         static let wakeDays = "wakeDays"
         /// Pro sections unlocked with an earned token, comma-separated pack ids
@@ -27,6 +29,9 @@ enum AppSettings {
         let demoByDefault = true
         #else
         let demoByDefault = false
+        // The release app has no demo or testing switches: clear any left on from earlier test builds.
+        UserDefaults.standard.removeObject(forKey: Key.demoMode)
+        UserDefaults.standard.removeObject(forKey: Key.proUnlocked)
         #endif
         UserDefaults.standard.register(defaults: [
             Key.demoMode: demoByDefault,
@@ -46,7 +51,7 @@ enum AppSettings {
     static var gentleWakeUp: Bool { UserDefaults.standard.bool(forKey: Key.gentleWakeUp) }
     /// How long before the emergency "press and hold" exit appears.
     static var emergencyAfter: TimeInterval { TimeInterval(UserDefaults.standard.integer(forKey: Key.emergencyMinutes) * 60) }
-    /// Pro isn't for sale yet; Settings > Developer can unlock it for testing.
+    /// Test-only Pro switch (no longer in the app; cleared at launch on a real phone).
     static var proUnlocked: Bool { UserDefaults.standard.bool(forKey: Key.proUnlocked) }
     /// Set by "Set up demo": counts as signed in, so a live demo never depends on the network.
     static var demoMode: Bool { UserDefaults.standard.bool(forKey: Key.demoMode) }
@@ -54,7 +59,7 @@ enum AppSettings {
     static var hasAccountAccess: Bool { AuthService.shared.isSignedIn || demoMode }
 
     /// Pro: every section and spaced repetition. On with an active App Store
-    /// subscription (`Store`), or the Settings > Developer switch for testing.
+    /// subscription (`Store`). Demo data (simulator only) also turns it on.
     static var isPro: Bool { proUnlocked || UserDefaults.standard.bool(forKey: Store.proKey) }
 
     /// Whether a section can be studied: level 1 is free, higher levels need Pro or a token.

@@ -44,11 +44,42 @@ private func days(_ offsets: ClosedRange<Int>) -> Set<Day> {
     #expect(FreePlan.daysToNextToken(wakeDays: days(0...6), today: today) == 7)
 }
 
-@Test func randomPickHasNoRepeatsAndOnlyLearnedWords() {
+@Test func weightedPickHasNoRepeatsAndOnlyLearnedWords() {
     let cards = library.words.prefix(10).map { SRS.learn($0.id, today: today) }
     var rng = SeededRandom(seed: 1)
-    let picked = FreePlan.pickRandom(cards, n: 3, using: &rng)
+    let picked = FreePlan.pickWeighted(cards, n: 3, today: today, using: &rng)
     #expect(picked.count == 3 && Set(picked).count == 3)
     #expect(Set(picked).isSubset(of: Set(cards.map(\.itemID))))
-    #expect(FreePlan.pickRandom(cards, n: 50, using: &rng).count == 10)
+    #expect(FreePlan.pickWeighted(cards, n: 50, today: today, using: &rng).count == 10)
+}
+
+@Test func missedWordsComeUpMoreThanWordsYouKnow() {
+    var missed = SRS.learn("missed", today: today - 5)
+    missed = SRS.review(missed, .missed, today: today - 3)
+    missed = SRS.review(missed, .missed, today: today - 2)
+    var known = SRS.learn("known", today: today - 30)
+    for day in [29, 27, 23, 15] { known = SRS.review(known, .correct, today: today - day) }
+    let fresh = SRS.learn("fresh", today: today - 1)
+    #expect(FreePlan.weight(missed, today: today) == 5)
+    #expect(FreePlan.weight(known, today: today) == 0.2)
+    #expect(FreePlan.weight(fresh, today: today) == 1)
+
+    var rng = SeededRandom(seed: 7)
+    var counts: [String: Int] = [:]
+    for _ in 0..<3000 {
+        counts[FreePlan.pickWeighted([missed, known, fresh], n: 1, today: today, using: &rng)[0], default: 0] += 1
+    }
+    // About 5 : 1 : 0.2 out of 6.2, so roughly 2400 / 480 / 100.
+    #expect(counts["missed", default: 0] > 2100)
+    #expect(counts["fresh", default: 0] > counts["known", default: 0] * 2)
+    #expect(counts["known", default: 0] > 0)  // known words still come back now and then
+}
+
+@Test func aWordRightYesterdayIsRarelyAskedToday() {
+    var word = SRS.learn("w", today: today - 3)
+    word = SRS.review(word, .correct, today: today - 1)  // right yesterday: due in 2 days
+    #expect(FreePlan.weight(word, today: today) == 0.5 * 0.25)
+    var missed = SRS.learn("m", today: today - 3)
+    missed = SRS.review(missed, .missed, today: today - 1)  // wrong yesterday: no discount
+    #expect(FreePlan.weight(missed, today: today) == 3)
 }

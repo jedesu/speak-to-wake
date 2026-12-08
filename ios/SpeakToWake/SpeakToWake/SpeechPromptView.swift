@@ -218,6 +218,7 @@ struct SpeechPromptView: View {
         idleTask?.cancel()
         await listener.stop()
         let result = check()
+        if result.verdict == .pass { AnswerFeedback.right() } else { AnswerFeedback.wrong() }
         onFinish(result.verdict == .pass, listener.transcript, result.score, usedHint)
     }
 }

@@ -241,10 +241,12 @@ struct OnboardingView: View {
     }
 
     private var volume: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            Text("Make it loud enough").font(.largeTitle.bold())
-            Text("While you do the morning challenge, Mingo plays its own alarm at your phone's volume until you pass.")
+        ScrollView {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Pick your alarm sound").font(.largeTitle.bold())
+            Text("Tap one to hear it. It rings first, then keeps playing during the morning challenge until you pass.")
                 .foregroundStyle(.secondary)
+            AlarmSoundPicker()
             VolumeCheckView()
             Toggle(isOn: $gentleWakeUp) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -255,9 +257,10 @@ struct OnboardingView: View {
                 }
             }
             .tint(Theme.accent)
-            Spacer()
         }
         .padding(.top, 12)
+        }
+        .scrollIndicators(.hidden)
     }
 
     private func saveAlarm() {

@@ -93,6 +93,14 @@ final class AlarmController {
         try? AlarmManager.shared.cancel(id: config.id)
     }
 
+    /// Schedules every turned-on alarm again, e.g. after the alarm sound changes
+    /// (AlarmKit keeps the sound an alarm was scheduled with).
+    func rescheduleAll(_ configs: [AlarmConfig]) async {
+        for config in configs where config.enabled {
+            await schedule(config)
+        }
+    }
+
     /// Makes the system match the saved alarms (after a reinstall, or if one went missing).
     func sync(_ configs: [AlarmConfig]) async {
         let scheduled = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
@@ -108,14 +116,17 @@ final class AlarmController {
         }
     }
 
-    // MARK: Testing (Settings → Developer)
+    // MARK: Demo (simulator builds only, e.g. the browser demo)
 
-    func scheduleTestAlarm(in seconds: TimeInterval = 5) async {
-        cancelReRings()
-        let id = UUID()
-        labels[id.uuidString] = "Test alarm"
-        _ = await schedule(id: id, .fixed(.now + seconds), title: "Test alarm: say your word")
-        record("Test alarm set for \((Date.now + seconds).formatted(date: .omitted, time: .standard))")
+    /// Opens the wake-up challenge right away, inside the app, with Mingo's own sound
+    /// (quiet in demo mode) and no system alarm or re-rings. Used by the Alarm tab's
+    /// demo card.
+    func runDemoAlarm() {
+        solved = false
+        reRingCount = 0
+        ringingLabel = "Demo alarm"
+        record("Demo alarm: challenge opened")
+        showChallenge = true
     }
 
     // MARK: Called from the alarm buttons (see AlarmIntents.swift)
@@ -238,8 +249,8 @@ final class AlarmController {
             attributes: attributes,
             stopIntent: StopAlarmIntent(alarmID: id.uuidString),
             secondaryIntent: OpenChallengeIntent(alarmID: id.uuidString),
-            // The same beeps the challenge screen plays (AlarmSound), so the ring doesn't change sound.
-            sound: .named("MingoAlarm.wav")
+            // The sound picked in Settings; the challenge screen (AlarmSound) plays the same one.
+            sound: .named(AlarmSoundOption.current.fileName)
         )
         do {
             _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)

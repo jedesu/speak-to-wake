@@ -48,11 +48,11 @@ struct ReviewSessionView: View {
     private func start() {
         guard queue.isEmpty else { return }
         let mine = reviews.forLanguage(AppContent.library.language)
-        // Pro: due words first. Free: learned words at random.
+        // Pro: due words first. Free: weak words more often (FreePlan.pickWeighted).
         var rng = SystemRandomNumberGenerator()
         let ids = AppSettings.isPro
             ? SRS.pickForAlarm(mine.map(\.card), today: .today, n: Learning.reviewSessionSize)
-            : FreePlan.pickRandom(mine.map(\.card), n: Learning.reviewSessionSize, using: &rng)
+            : FreePlan.pickWeighted(mine.map(\.card), n: Learning.reviewSessionSize, today: .today, using: &rng)
         queue = ids.compactMap { AppContent.library.word(id: $0) }.map { (Learning.quiz(for: $0), false) }
     }
 

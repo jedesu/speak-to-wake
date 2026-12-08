@@ -66,6 +66,7 @@ struct QuizCard: View {
 
             if answered {
                 feedback
+                    .onAppear { if correct { AnswerFeedback.right() } else { AnswerFeedback.wrong() } }
                 Button("Continue") {
                     onFinish(correct, chosenText, usedHint)
                 }

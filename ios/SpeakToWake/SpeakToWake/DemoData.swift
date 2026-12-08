@@ -25,7 +25,19 @@ enum DemoData {
         UserDefaults.standard.set(false, forKey: AppSettings.Key.hasOnboarded)
     }
 
+    /// Demo mode on: progress, Pro, an alarm, and quiet sound (see `AlarmSound.demoVolume`).
     static func load(into context: ModelContext) async {
+        await loadProgress(into: context)
+        // Tap questions only on stage: speech recognition can stumble with room noise.
+        UserDefaults.standard.set(false, forKey: AppSettings.Key.speakingOn)
+        UserDefaults.standard.set(true, forKey: AppSettings.Key.proUnlocked)
+        UserDefaults.standard.set(true, forKey: AppSettings.Key.demoMode)
+        UserDefaults.standard.set(true, forKey: AppSettings.Key.hasOnboarded)
+    }
+
+    /// Learned sections, due words, answers, streak and an alarm for the current
+    /// language. Also used when switching languages in demo mode.
+    static func loadProgress(into context: ModelContext) async {
         let library = AppContent.library
         let today = Day.today
         let hsk1 = library.hskLevels.first?.packs ?? []
@@ -78,11 +90,5 @@ enum DemoData {
             try? context.save()
             await AlarmController.shared.schedule(alarm)
         }
-
-        // Tap questions only on stage: speech recognition can stumble with room noise.
-        UserDefaults.standard.set(false, forKey: AppSettings.Key.speakingOn)
-        UserDefaults.standard.set(true, forKey: AppSettings.Key.proUnlocked)
-        UserDefaults.standard.set(true, forKey: AppSettings.Key.demoMode)
-        UserDefaults.standard.set(true, forKey: AppSettings.Key.hasOnboarded)
     }
 }

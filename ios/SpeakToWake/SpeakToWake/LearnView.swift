@@ -21,7 +21,7 @@ struct LearnView: View {
     @State private var reviewing = false
     @State private var choosingLanguage = false
     @AppStorage(AppSettings.Key.learnMode) private var mode = Mode.levels
-    @AppStorage(AppSettings.Key.proUnlocked) private var devPro = false  // Settings > Developer
+    @AppStorage(AppSettings.Key.proUnlocked) private var devPro = false  // demo data only (simulator)
     @AppStorage(Store.proKey) private var storePro = false  // App Store subscription
     private var proUnlocked: Bool { devPro || storePro }
     @AppStorage(AppSettings.Key.unlockedPacks) private var unlockedPacks = ""
@@ -295,7 +295,7 @@ struct PackDetailView: View {
         progress.contains { $0.packID == pack.id && $0.language == library.language && $0.learnedAt != nil }
     }
 
-    @AppStorage(AppSettings.Key.proUnlocked) private var devPro = false  // Settings > Developer
+    @AppStorage(AppSettings.Key.proUnlocked) private var devPro = false  // demo data only (simulator)
     @AppStorage(Store.proKey) private var storePro = false  // App Store subscription
     private var proUnlocked: Bool { devPro || storePro }
     @AppStorage(AppSettings.Key.unlockedPacks) private var unlockedPacks = ""

@@ -10,12 +10,9 @@ struct SettingsView: View {
     @AppStorage(AppSettings.Key.gentleWakeUp) private var gentleWakeUp = false
     @AppStorage(AppSettings.Key.emergencyMinutes) private var emergencyMinutes = 3
     @AppStorage(AppSettings.Key.hasOnboarded) private var hasOnboarded = true
-    @AppStorage(AppSettings.Key.proUnlocked) private var proUnlocked = false
-    @AppStorage(AppSettings.Key.demoMode) private var demoMode = false
     @AppStorage(AppSettings.Key.language) private var languageCode = "zh-CN"
+    @AppStorage(AppSettings.Key.alarmSound) private var alarmSound = AlarmSoundOption.standard.rawValue
     @Environment(\.modelContext) private var modelContext
-    @State private var demoLoaded = false
-    @State private var streakAdded = false
     @State private var showingPaywall = false
     @State private var confirmingStartOver = false
 
@@ -29,8 +26,7 @@ struct SettingsView: View {
 
                     group("Mingo Pro") {
                         Button { showingPaywall = true } label: {
-                            navRow(Store.shared.isPro ? "Pro is on · Manage" : proUnlocked ? "Pro is on (testing switch)"
-                                   : "Get Mingo Pro", icon: "crown")
+                            navRow(Store.shared.isPro ? "Pro is on · Manage" : "Get Mingo Pro", icon: "crown")
                         }
                         .buttonStyle(.plain)
                         .sheet(isPresented: $showingPaywall) {
@@ -66,7 +62,16 @@ struct SettingsView: View {
                     }
 
                     group("Sound",
-                          footer: "The first ring uses your iPhone's alarm volume. During the challenge, Mingo plays its own sound at your phone's volume until you pass.") {
+                          footer: "The first ring uses your iPhone's alarm volume. During the challenge, Mingo plays the same sound at your phone's volume until you pass.") {
+                        NavigationLink {
+                            ScrollView { AlarmSoundPicker().padding(18) }
+                                .background(Theme.ground)
+                                .navigationTitle("Alarm sound")
+                        } label: {
+                            navRow(AlarmSoundOption(rawValue: alarmSound)?.name ?? "Alarm sound", icon: "speaker.wave.3")
+                        }
+                        .buttonStyle(.plain)
+                        divider
                         Toggle(isOn: $gentleWakeUp) {
                             rowText("Gentle wake-up", "Starts quiet and gets louder over 30 seconds")
                         }
@@ -93,23 +98,7 @@ struct SettingsView: View {
                             navRow("Show the welcome screens again", icon: "sparkles")
                         }
                         .buttonStyle(.plain)
-                    }
-
-                    group("About") {
-                        NavigationLink { LicenseView() } label: { navRow("Picture credits", icon: "photo") }
-                            .buttonStyle(.plain)
-                    }
-
-                    group("Developer", footer: "Pro isn't for sale yet. This switch opens the Pro sections (HSK 2 and up) for testing.") {
-                        Button {
-                            Task {
-                                await DemoData.load(into: modelContext)
-                                demoLoaded = true
-                            }
-                        } label: {
-                            navRow(demoLoaded ? "Demo ready ✓" : "Set up demo", icon: "sparkles.rectangle.stack")
-                        }
-                        .buttonStyle(.plain)
+                        divider
                         Button { confirmingStartOver = true } label: {
                             navRow("Start over", icon: "arrow.counterclockwise")
                         }
@@ -122,34 +111,13 @@ struct SettingsView: View {
                         } message: {
                             Text("Erases your words, answers, alarms and settings, signs you out and shows the welcome screens, like a new install.")
                         }
-                        Text("Loads sections 1–3 of the current language as learned, 6 words due today and a 7:00 AM weekday alarm. Turns on demo mode and Pro, and turns speaking prompts off (tap questions only).")
-                            .font(.caption)
-                            .foregroundStyle(Theme.muted)
-                        Toggle(isOn: $demoMode) {
-                            rowText("Demo mode", "Counts as signed in, works offline")
-                        }
-                        .tint(Theme.accent)
-                        divider
-                        Toggle(isOn: $proUnlocked) {
-                            rowText("Pro unlocked (for testing)", "Higher-level sections")
-                        }
-                        .tint(Theme.accent)
-                        divider
-                        Button {
-                            // A 7-day streak ending yesterday: earns one free-section token.
-                            for days in 1...FreePlan.streakForToken { AppSettings.recordWakeUp(on: Day.today - days) }
-                            streakAdded = true
-                        } label: {
-                            navRow(streakAdded ? "Added: 1 free section earned ✓" : "Add a 7-day wake-up streak", icon: "flame")
-                        }
-                        .buttonStyle(.plain)
-                        divider
-                        NavigationLink { SpeechCheckView().softDawnList() } label: { navRow("Speech check", icon: "waveform") }
-                            .buttonStyle(.plain)
-                        divider
-                        NavigationLink { AlarmTestView().softDawnList() } label: { navRow("Alarm test", icon: "alarm") }
+                    }
+
+                    group("About") {
+                        NavigationLink { LicenseView() } label: { navRow("Picture credits", icon: "photo") }
                             .buttonStyle(.plain)
                     }
+
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 32)

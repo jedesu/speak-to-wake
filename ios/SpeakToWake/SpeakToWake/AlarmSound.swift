@@ -16,11 +16,17 @@ final class AlarmSound {
     private var holdTask: Task<Void, Never>?
     private var vibrateTask: Task<Void, Never>?
     private var startedAt = Date.now
+    private var playingSound: AlarmSoundOption?
+    private var previewPlayer: AVAudioPlayer?
+    private var previewTask: Task<Void, Never>?
 
     /// With gentle wake-up on, the sound grows from quiet to full over this long.
     static let rampSeconds: TimeInterval = 30
+    /// Volume in demo mode (0 to 1, on top of the phone's volume).
+    static let demoVolume: Float = 0.12
 
     func start() {
+        stopPreview()
         if !isOn { startedAt = .now }
         isOn = true
         update()
@@ -69,15 +75,22 @@ final class AlarmSound {
         } catch {
             print("[AlarmSound] session error: \(error)")
         }
-        if player == nil {
+        if player == nil || playingSound != AlarmSoundOption.current {
+            player?.stop()
+            player = nil
+            playingSound = AlarmSoundOption.current
             do {
-                player = try AVAudioPlayer(data: Self.beepPattern())
+                guard let url = AlarmSoundOption.current.url else { throw CocoaError(.fileNoSuchFile) }
+                player = try AVAudioPlayer(contentsOf: url)
                 player?.numberOfLoops = -1  // forever, until stopped
             } catch {
                 print("[AlarmSound] player error: \(error)")
             }
         }
-        if AppSettings.gentleWakeUp {
+        if AppSettings.demoMode {
+            // On stage: audible, but not painful.
+            player?.volume = Self.demoVolume
+        } else if AppSettings.gentleWakeUp {
             let elapsed = Date.now.timeIntervalSince(startedAt)
             let progress = min(1, elapsed / Self.rampSeconds)
             player?.volume = Float(0.15 + 0.85 * progress)
@@ -100,50 +113,74 @@ final class AlarmSound {
         }
     }
 
-    /// Length of one round of beeps, used to time the vibration.
-    private static let patternSeconds = 4 * (0.14 + 0.06) + 0.4
+    /// How often the phone buzzes while the sound plays.
+    private static let patternSeconds = 1.2
 
-    /// Four harsh beeps and a short pause, as a WAV file in memory.
-    ///
-    /// Ears are most sensitive around 2-4 kHz (smoke alarms use about 3 kHz),
-    /// and a buzzy, clipped wave sounds much louder than a pure tone at the same
-    /// volume. Alternating two pitches makes it harder to tune out.
-    private static func beepPattern(sampleRate: Int = 44_100) -> Data {
-        var samples: [Int16] = []
-        func tone(_ frequency: Double, _ seconds: Double) {
-            let count = Int(seconds * Double(sampleRate))
-            for i in 0..<count {
-                let t = Double(i) / Double(sampleRate)
-                let fade = min(1, min(t, seconds - t) / 0.005)  // avoid clicks
-                let wave = sin(2 * .pi * frequency * t) * 3  // overdrive, then clip: buzzy and loud
-                samples.append(Int16(max(-1, min(1, wave)) * 0.98 * fade * Double(Int16.max)))
-            }
+    /// Plays a few seconds of a sound, for the sound picker. Not while an alarm rings.
+    func preview(_ option: AlarmSoundOption) {
+        guard !isOn, let url = option.url else { return }
+        previewTask?.cancel()
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        previewPlayer = try? AVAudioPlayer(contentsOf: url)
+        previewPlayer?.volume = AppSettings.demoMode ? Self.demoVolume : 1
+        previewPlayer?.play()
+        previewTask = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            stopPreview()
         }
-        func silence(_ seconds: Double) {
-            samples += repeatElement(0, count: Int(seconds * Double(sampleRate)))
-        }
-        for i in 0..<4 {
-            tone(i.isMultiple(of: 2) ? 2_800 : 3_300, 0.14)
-            silence(0.06)
-        }
-        silence(0.4)
+    }
 
-        var data = Data()
-        func append<T: FixedWidthInteger>(_ value: T) {
-            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+    func stopPreview() {
+        previewTask?.cancel()
+        previewPlayer?.setVolume(0, fadeDuration: 0.3)
+        let player = previewPlayer
+        Task {
+            try? await Task.sleep(for: .seconds(0.35))
+            player?.stop()
         }
-        let dataSize = UInt32(samples.count * 2)
-        data.append(contentsOf: Array("RIFF".utf8)); append(36 + dataSize)
-        data.append(contentsOf: Array("WAVE".utf8))
-        data.append(contentsOf: Array("fmt ".utf8)); append(UInt32(16))
-        append(UInt16(1))  // PCM
-        append(UInt16(1))  // mono
-        append(UInt32(sampleRate))
-        append(UInt32(sampleRate * 2))  // bytes per second
-        append(UInt16(2))  // bytes per sample
-        append(UInt16(16))  // bits per sample
-        data.append(contentsOf: Array("data".utf8)); append(dataSize)
-        for sample in samples { append(sample) }
-        return data
+        previewPlayer = nil
+    }
+}
+
+/// The alarm sounds a user can pick (Settings > Sound, the alarm screen, onboarding).
+/// The same file plays for AlarmKit's first ring and in the challenge, so the sound
+/// doesn't change when Speak is tapped. Files must stay under 30 seconds, the AlarmKit
+/// limit. All but Classic beeps are CC0 (public domain) recordings from Freesound,
+/// trimmed or looped to fit; sources are in data/source/alarm-sounds.md.
+enum AlarmSoundOption: String, CaseIterable, Identifiable {
+    case marimba, beeps, bells, digital, musicBox, harp, birds, rooster, ocean, ukulele
+
+    var id: String { rawValue }
+
+    private var info: (name: String, detail: String, icon: String, file: String) {
+        switch self {
+        case .beeps: ("Classic beeps", "Sharp and loud", "waveform", "MingoAlarm")
+        case .bells: ("Twin bells", "Old-school wind-up alarm clock", "alarm", "AlarmBells")
+        case .digital: ("Digital clock", "Bedside clock beeping", "clock", "AlarmDigital")
+        case .musicBox: ("Music box", "Soft and gentle", "gift", "AlarmMusicBox")
+        case .harp: ("Harp", "Gentle strums", "music.note", "AlarmHarp")
+        case .marimba: ("Marimba", "Happy, bouncy tune (default)", "music.quarternote.3", "AlarmMarimba")
+        case .birds: ("Morning birds", "Birdsong at dawn", "bird", "AlarmBirds")
+        case .rooster: ("Rooster", "Cock-a-doodle-doo", "sunrise", "AlarmRooster")
+        case .ocean: ("Ocean waves", "Calm waves on a beach", "water.waves", "AlarmOcean")
+        case .ukulele: ("Ukulele", "Cheerful little tune", "guitars", "AlarmUkulele")
+        }
+    }
+
+    var name: String { info.name }
+    var detail: String { info.detail }
+    var icon: String { info.icon }
+    /// File name in the app bundle, as AlarmKit's `.named(...)` wants it.
+    var fileName: String { info.file + ".wav" }
+    var url: URL? { Bundle.main.url(forResource: info.file, withExtension: "wav") }
+
+    /// The sound for someone who hasn't picked one (user decision, Dec 2026: not the beeps).
+    static let standard = AlarmSoundOption.marimba
+
+    /// The sound picked in Settings.
+    static var current: AlarmSoundOption {
+        AlarmSoundOption(rawValue: UserDefaults.standard.string(forKey: AppSettings.Key.alarmSound) ?? "") ?? standard
     }
 }

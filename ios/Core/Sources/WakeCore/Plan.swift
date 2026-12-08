@@ -3,7 +3,7 @@ import Foundation
 /// The Free vs Pro rules (PLAN.md, "Free vs Premium tiers").
 ///
 /// * Free: level 1 sections, one language at a time, and the alarm and Review
-///   pick learned words at random.
+///   pick learned words weighted by right/wrong answers (`pickWeighted`).
 /// * Pro: every section, and spaced repetition (the words you're about to forget).
 /// * Free users earn a **section token** for every 7 wake-ups in a row. A token
 ///   unlocks one Pro section for good, in every language.
@@ -44,9 +44,41 @@ public enum FreePlan {
         streakForToken - currentStreak(wakeDays: wakeDays, today: today) % streakForToken
     }
 
-    /// Free users' alarm and Review: `n` learned words at random, no schedule.
-    public static func pickRandom<R: RandomNumberGenerator>(_ cards: [Card], n: Int, using rng: inout R) -> [String] {
-        Array(cards.map(\.itemID).shuffled(using: &rng).prefix(n))
+    /// Free users' alarm and Review: `n` learned words, picked by how you've done
+    /// with each one (no repeats). Simpler than Pro's spaced repetition, which plans
+    /// *when* each word comes back; this only makes weak words more likely.
+    ///
+    /// Each word gets a weight (see `weight`), and a word with weight 4 is about
+    /// four times as likely to be picked as a word with weight 1. Every word keeps
+    /// some chance, so known words still come back now and then.
+    public static func pickWeighted<R: RandomNumberGenerator>(_ cards: [Card], n: Int, today: Day,
+                                                             using rng: inout R) -> [String] {
+        // Weighted sampling without repeats (Efraimidis–Spirakis): give each word the
+        // key u^(1/weight) for a random u in (0, 1), then keep the n largest keys.
+        let keyed = cards.map { card in
+            let u = Double.random(in: Double.leastNonzeroMagnitude..<1, using: &rng)
+            return (key: pow(u, 1 / weight(card, today: today)), id: card.itemID)
+        }
+        return keyed.sorted { $0.key > $1.key }.prefix(n).map(\.id)
+    }
+
+    /// How much a word needs practice, in plain numbers:
+    ///
+    ///     weight = (1 + 2 × times wrong) ÷ (1 + times right)
+    ///
+    /// then × 0.25 if you got it right in the last 2 days. A new word is 1; a word
+    /// missed twice and right once is 2.5; a word right 4 times in a row is 0.2.
+    public static func weight(_ card: Card, today: Day) -> Double {
+        var weight = Double(1 + 2 * card.timesMissed) / Double(1 + card.timesCorrect)
+        if gotRightRecently(card, today: today) { weight *= 0.25 }
+        return weight
+    }
+
+    /// Reviewed today or yesterday, and the answer was right. A miss always makes a
+    /// word due the next day, so a due date further out than that means it was right.
+    static func gotRightRecently(_ card: Card, today: Day) -> Bool {
+        guard let last = card.lastReviewed, today - last <= 1 else { return false }
+        return card.due - last > 1
     }
 
     /// Lengths of the runs of consecutive days.
