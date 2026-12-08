@@ -40,9 +40,8 @@ public struct ChallengePlanner: Sendable {
     public static let speechFallbackAfter = 2
     /// Chance that a word gets a speech prompt rather than a tap quiz.
     public static let speechShare = 0.5
-    /// Languages with a speech matcher. Korean and Japanese get tap quizzes until
-    /// their matchers are ported (PORTING-ko-ja.md, step 4).
-    public static let speechLanguages: Set<String> = ["zh-CN"]
+    /// Languages with a speech matcher (PinyinMatcher's Matcher, KoreanMatcher, JapaneseMatcher).
+    public static let speechLanguages: Set<String> = ["zh-CN", "ko-KR", "ja-JP"]
 
     public init(maker: QuizMaker) {
         self.maker = maker
@@ -51,10 +50,10 @@ public struct ChallengePlanner: Sendable {
     public func speechChallenges(for word: Word) -> [Challenge] {
         guard Self.speechLanguages.contains(word.language) else { return [] }
         var challenges: [Challenge] = []
-        if hanziCount(word.text) >= Self.minSpeechCharacters {
+        if spokenLength(word.reading ?? word.text) >= Self.minSpeechCharacters {
             challenges += [.sayIt, .hearAndRepeat]
         }
-        if let example = word.example, hanziCount(example.text) >= Self.minSpeechCharacters {
+        if let example = word.example, spokenLength(example.reading ?? example.text) >= Self.minSpeechCharacters {
             challenges.append(.readAloud)
         }
         return challenges
@@ -94,7 +93,12 @@ public struct ChallengePlanner: Sendable {
         return tapChallenges(for: word).randomElement(using: &rng)!
     }
 
-    private func hanziCount(_ text: String) -> Int {
-        text.unicodeScalars.count { (0x4E00...0x9FFF).contains($0.value) }
+    /// Spoken units: Chinese characters, Hangul syllables or kana. Japanese passes its
+    /// reading, so 猫 counts as ねこ (2); one-syllable words like 水 and 물 get tap quizzes.
+    private func spokenLength(_ text: String) -> Int {
+        text.unicodeScalars.count {
+            (0x4E00...0x9FFF).contains($0.value) || (0xAC00...0xD7A3).contains($0.value)
+                || (0x3041...0x3096).contains($0.value) || (0x30A1...0x30FA).contains($0.value)
+        }
     }
 }

@@ -190,8 +190,19 @@ struct SpeechPromptView: View {
         }
     }
 
+    /// Each language has its own checker: pinyin for Mandarin, Hangul letters for Korean,
+    /// kana beats for Japanese (which also gets the word's hand-checked reading).
     private func check() -> MatchResult {
-        Matcher.check(target: target, transcript: listener.transcript, alternates: alternates)
+        let heard = listener.transcript
+        switch word.language {
+        case "ko-KR":
+            return KoreanMatcher.check(target: target, transcript: heard, alternates: alternates)
+        case "ja-JP":
+            let reading = (challenge == .readAloud ? word.example?.reading : word.reading) ?? ""
+            return JapaneseMatcher.check(target: target, transcript: heard, targetReading: reading, alternates: alternates)
+        default:
+            return Matcher.check(target: target, transcript: heard, alternates: alternates)
+        }
     }
 
     private func startListening() async {
