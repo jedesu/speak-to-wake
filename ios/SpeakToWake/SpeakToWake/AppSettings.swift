@@ -8,6 +8,9 @@ enum AppSettings {
         static let hasOnboarded = "hasOnboarded"
         static let promptsPerWake = "promptsPerWake"
         static let speakingOn = "speakingOn"
+        /// Pro quiz formats for the alarm (speaking uses `speakingOn`).
+        static let multipleChoiceOn = "multipleChoiceOn"
+        static let matchingOn = "matchingOn"
         static let gentleWakeUp = "gentleWakeUp"
         static let emergencyMinutes = "emergencyMinutes"
         static let proUnlocked = "proUnlocked"
@@ -35,7 +38,9 @@ enum AppSettings {
         #endif
         UserDefaults.standard.register(defaults: [
             Key.demoMode: demoByDefault,
-            Key.promptsPerWake: 3,
+            Key.promptsPerWake: freePromptsPerWake,
+            Key.multipleChoiceOn: true,
+            Key.matchingOn: true,
             Key.speakingOn: !demoByDefault,  // no mic in the browser demo
             Key.gentleWakeUp: false,
             Key.emergencyMinutes: 3,
@@ -43,8 +48,25 @@ enum AppSettings {
         ])
     }
 
+    /// Free plan: always this many correct answers. Pro can pick 1 to 10, with a
+    /// warning below this number.
+    static let freePromptsPerWake = 5
+    static let promptsRange = 1...10
+
     /// Correct answers needed to turn the alarm off.
-    static var promptsPerWake: Int { UserDefaults.standard.integer(forKey: Key.promptsPerWake) }
+    static var promptsPerWake: Int {
+        isPro ? UserDefaults.standard.integer(forKey: Key.promptsPerWake) : freePromptsPerWake
+    }
+
+    /// The alarm's quiz formats. Free: everything, with the speaking switch. Pro: the
+    /// Quiz formats page. Never empty of tap quizzes: with both tap formats off,
+    /// ChallengePlanner falls back to multiple choice for words that can't be spoken.
+    static var quizFormats: Set<QuizFormat> {
+        var formats: Set<QuizFormat> = speakingOn ? [.speaking] : []
+        if !isPro || UserDefaults.standard.bool(forKey: Key.multipleChoiceOn) { formats.insert(.multipleChoice) }
+        if !isPro || UserDefaults.standard.bool(forKey: Key.matchingOn) { formats.insert(.matching) }
+        return formats
+    }
     /// Off: tap quizzes only (for shared rooms, or a sore throat).
     static var speakingOn: Bool { UserDefaults.standard.bool(forKey: Key.speakingOn) }
     /// The in-app alarm sound starts quiet and gets louder over 30 seconds.

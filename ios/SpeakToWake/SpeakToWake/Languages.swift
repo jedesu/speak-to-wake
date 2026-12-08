@@ -15,8 +15,8 @@ struct LanguageOption: Identifiable, Hashable {
 
     static let all: [LanguageOption] = [
         LanguageOption(id: "zh-CN", name: "Mandarin Chinese", native: "中文", flag: "🇨🇳", levels: "HSK", available: true),
-        LanguageOption(id: "ko-KR", name: "Korean", native: "한국어", flag: "🇰🇷", levels: "Level", available: true),
-        LanguageOption(id: "ja-JP", name: "Japanese", native: "日本語", flag: "🇯🇵", levels: "Level", available: true),
+        LanguageOption(id: "ko-KR", name: "Korean", native: "한국어", flag: "🇰🇷", levels: "Level", available: false),
+        LanguageOption(id: "ja-JP", name: "Japanese", native: "日本語", flag: "🇯🇵", levels: "Level", available: false),
         LanguageOption(id: "es-ES", name: "Spanish", native: "Español", flag: "🇪🇸", levels: "CEFR", available: false),
         LanguageOption(id: "fr-FR", name: "French", native: "Français", flag: "🇫🇷", levels: "CEFR", available: false),
     ]

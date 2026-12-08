@@ -8,7 +8,7 @@ public enum Challenge: Hashable, Sendable {
     case hearAndRepeat
     /// Read the example sentence aloud.
     case readAloud
-    /// A tap quiz (never match pairs: it covers four words, not one).
+    /// A tap quiz. Match pairs only when the Matching format is on (it shows four words).
     case tap(Quiz.Kind)
 
     public var isSpeech: Bool {
@@ -26,6 +26,24 @@ public enum Challenge: Hashable, Sendable {
     }
 }
 
+/// The quiz formats a Pro user can turn on or off for the alarm (Settings > Quiz formats).
+public enum QuizFormat: String, CaseIterable, Sendable {
+    /// Say it, hear and repeat, read aloud.
+    case speaking
+    /// Pick one answer: meaning, English to word, hear and tap, true or false, fill the blank.
+    case multipleChoice
+    /// Picture match and match pairs.
+    case matching
+
+    public var tapKinds: Set<Quiz.Kind> {
+        switch self {
+        case .speaking: []
+        case .multipleChoice: [.meaningToEnglish, .meaningToChinese, .hearAndTap, .trueFalse, .fillBlank]
+        case .matching: [.pictureMatch, .matchPairs]
+        }
+    }
+}
+
 /// Decides which challenge each wake-up word gets.
 ///
 /// Rules (PLAN.md and CLAUDE.md):
@@ -36,6 +54,8 @@ public enum Challenge: Hashable, Sendable {
 /// * After `speechFallbackAfter` failed speech tries in a row, switch to a tap quiz.
 public struct ChallengePlanner: Sendable {
     public let maker: QuizMaker
+    /// Tap quiz kinds allowed by the user's formats.
+    public let tapKinds: Set<Quiz.Kind>
     public static let minSpeechCharacters = 2
     public static let speechFallbackAfter = 2
     /// Chance that a word gets a speech prompt rather than a tap quiz.
@@ -43,8 +63,12 @@ public struct ChallengePlanner: Sendable {
     /// Languages with a speech matcher (PinyinMatcher's Matcher, KoreanMatcher, JapaneseMatcher).
     public static let speechLanguages: Set<String> = ["zh-CN", "ko-KR", "ja-JP"]
 
-    public init(maker: QuizMaker) {
+    /// `formats` limits the tap quizzes (speaking is controlled by `allowSpeech`).
+    /// Without multiple choice or matching on, words fall back to multiple choice
+    /// when they can't be spoken.
+    public init(maker: QuizMaker, formats: Set<QuizFormat> = Set(QuizFormat.allCases)) {
         self.maker = maker
+        self.tapKinds = formats.reduce(into: Set<Quiz.Kind>()) { $0.formUnion($1.tapKinds) }
     }
 
     public func speechChallenges(for word: Word) -> [Challenge] {
@@ -59,8 +83,12 @@ public struct ChallengePlanner: Sendable {
         return challenges
     }
 
+    /// Never empty: if none of the allowed kinds fit this word, any multiple choice kind.
     public func tapChallenges(for word: Word) -> [Challenge] {
-        maker.availableKinds(for: word).filter { $0 != .matchPairs }.map(Challenge.tap)
+        let available = maker.availableKinds(for: word)
+        let allowed = available.filter(tapKinds.contains)
+        let fallback = available.filter(QuizFormat.multipleChoice.tapKinds.contains)
+        return (allowed.isEmpty ? fallback : allowed).map(Challenge.tap)
     }
 
     /// One challenge per word, with at least one speech prompt if possible.
@@ -69,7 +97,9 @@ public struct ChallengePlanner: Sendable {
                                                using rng: inout R) -> [Challenge] {
         var plan = words.map { word -> Challenge in
             let speech = allowSpeech ? speechChallenges(for: word) : []
-            if !speech.isEmpty && Double.random(in: 0..<1, using: &rng) < Self.speechShare {
+            // Speaking only (no tap formats on): speak whenever the word allows it.
+            let share = tapKinds.isEmpty ? 1 : Self.speechShare
+            if !speech.isEmpty && Double.random(in: 0..<1, using: &rng) < share {
                 return speech.randomElement(using: &rng)!
             }
             return tapChallenges(for: word).randomElement(using: &rng)!

@@ -5,7 +5,7 @@ import WakeCore
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
-    @AppStorage(AppSettings.Key.promptsPerWake) private var promptsPerWake = 3
+    @AppStorage(AppSettings.Key.promptsPerWake) private var promptsPerWake = AppSettings.freePromptsPerWake
     @AppStorage(AppSettings.Key.speakingOn) private var speakingOn = true
     @AppStorage(AppSettings.Key.gentleWakeUp) private var gentleWakeUp = false
     @AppStorage(AppSettings.Key.emergencyMinutes) private var emergencyMinutes = 3
@@ -48,17 +48,59 @@ struct SettingsView: View {
 
                     group("Wake-up challenge",
                           footer: "A wrong answer swaps in a different word. After two missed speaking prompts in a row, you get a tap quiz instead.") {
-                        HStack {
-                            rowText("Answers to turn off", "How many you need to get right")
-                            Spacer()
-                            CountPicker(value: $promptsPerWake, range: 1...5)
+                        if Store.shared.isPro || AppSettings.isPro {  // AppSettings: demo Pro in simulator builds
+                            HStack {
+                                rowText("Answers to turn off", "How many you need to get right")
+                                Spacer()
+                                CountPicker(value: $promptsPerWake, range: AppSettings.promptsRange)
+                            }
+                            if promptsPerWake < AppSettings.freePromptsPerWake {
+                                Label("Fewer than \(AppSettings.freePromptsPerWake) isn't recommended: you might turn the alarm off before you're really awake.",
+                                      systemImage: "exclamationmark.triangle.fill")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.accent)
+                            }
+                            divider
+                            NavigationLink { QuizFormatsView() } label: {
+                                navRow("Quiz formats", icon: "square.grid.2x2")
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Button { showingPaywall = true } label: {
+                                HStack {
+                                    rowText("Answers to turn off", "Change the number with Mingo Pro")
+                                    Spacer()
+                                    Text("\(AppSettings.freePromptsPerWake)")
+                                        .font(.title2.weight(.heavy))
+                                    Image(systemName: "lock.fill").foregroundStyle(Theme.muted)
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            divider
+                            Toggle(isOn: $speakingOn) {
+                                rowText("Speaking prompts", speakingOn ? "Say words out loud, plus tap quizzes"
+                                                                       : "Tap quizzes only, for shared rooms")
+                            }
+                            .tint(Theme.accent)
+                            divider
+                            Button { showingPaywall = true } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "square.grid.2x2")
+                                        .foregroundStyle(Theme.link)
+                                        .frame(width: 32, height: 32)
+                                        .background(Theme.chip, in: .rect(cornerRadius: 10))
+                                    Text("Quiz formats").font(.headline)
+                                    Spacer()
+                                    Label("Pro", systemImage: "crown.fill")
+                                        .font(.caption.weight(.heavy))
+                                        .foregroundStyle(Theme.accent)
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        divider
-                        Toggle(isOn: $speakingOn) {
-                            rowText("Speaking prompts", speakingOn ? "Say words out loud, plus tap quizzes"
-                                                                   : "Tap quizzes only, for shared rooms")
-                        }
-                        .tint(Theme.accent)
                     }
 
                     group("Sound",
@@ -208,6 +250,56 @@ private struct CountPicker: View {
                 .background(Theme.chip, in: .circle)
         }
         .disabled(!enabled)
+    }
+}
+
+/// Pro: choose which kinds of questions the alarm asks. At least one stays on.
+private struct QuizFormatsView: View {
+    @AppStorage(AppSettings.Key.speakingOn) private var speaking = true
+    @AppStorage(AppSettings.Key.multipleChoiceOn) private var multipleChoice = true
+    @AppStorage(AppSettings.Key.matchingOn) private var matching = true
+
+    private var onCount: Int { [speaking, multipleChoice, matching].count { $0 } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 12) {
+                    row($speaking, "Speaking", "Say it, hear and repeat, read a sentence aloud", icon: "mic.fill")
+                    Rectangle().fill(Theme.toggleOff).frame(height: 1)
+                    row($multipleChoice, "Multiple choice",
+                        "Pick the meaning or the word, hear and tap, true or false, fill the blank", icon: "list.bullet")
+                    Rectangle().fill(Theme.toggleOff).frame(height: 1)
+                    row($matching, "Matching", "Match a picture to its word, or match four words to their meanings",
+                        icon: "square.grid.2x2")
+                }
+                .card(padding: 18)
+                Text("Keep at least one on. Words too short to say out loud (like 水) always get a multiple choice question.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 6)
+            }
+            .padding(18)
+        }
+        .background(Theme.ground)
+        .navigationTitle("Quiz formats")
+    }
+
+    private func row(_ isOn: Binding<Bool>, _ title: String, _ detail: String, icon: String) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .foregroundStyle(Theme.link)
+                    .frame(width: 32, height: 32)
+                    .background(Theme.chip, in: .rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(detail).font(.subheadline).foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .disabled(isOn.wrappedValue && onCount == 1)  // the last one on can't be turned off
     }
 }
 

@@ -25,7 +25,7 @@ final class WakeSession {
 
     var hasWords: Bool { !pool.isEmpty }
 
-    private let planner = ChallengePlanner(maker: QuizMaker(library: AppContent.library))
+    private let planner = ChallengePlanner(maker: QuizMaker(library: AppContent.library), formats: AppSettings.quizFormats)
     private var pool: [Word] = []
     private var planned: [(word: Word, challenge: Challenge)] = []
     private var nextIndex = 0
@@ -117,9 +117,17 @@ final class WakeSession {
     }
 
     private func make(_ word: Word, _ challenge: Challenge) -> Prompt {
+        var challenge = challenge
         var quiz: Quiz?
         if case .tap(let kind) = challenge {
-            quiz = try? Learning.quizMaker(for: word).make(kind, for: word, pool: Learning.pool(for: word))
+            let maker = Learning.quizMaker(for: word)
+            // Match pairs shows four words, so it uses learned words only (the alarm never teaches).
+            quiz = try? maker.make(kind, for: word, pool: kind == .matchPairs ? pool : Learning.pool(for: word))
+            if quiz == nil {
+                // E.g. match pairs with fewer than 4 words learned: ask a meaning question instead.
+                challenge = .tap(.meaningToEnglish)
+                quiz = try? maker.make(.meaningToEnglish, for: word, pool: Learning.pool(for: word))
+            }
         }
         return Prompt(word: word, challenge: challenge, quiz: quiz)
     }

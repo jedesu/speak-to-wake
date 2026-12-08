@@ -12,9 +12,26 @@ private let twoCharWord = library.words.first { $0.text.count >= 2 }!
     #expect(planner.speechChallenges(for: twoCharWord).contains(.sayIt))
 }
 
-@Test func tapChallengesNeverIncludeMatchPairs() {
+@Test func formatsLimitTheTapQuizzes() {
+    let choiceOnly = ChallengePlanner(maker: QuizMaker(library: library), formats: [.speaking, .multipleChoice])
+    let matchingOnly = ChallengePlanner(maker: QuizMaker(library: library), formats: [.matching])
+    let speakingOnly = ChallengePlanner(maker: QuizMaker(library: library), formats: [.speaking])
     for word in library.words {
-        #expect(!planner.tapChallenges(for: word).contains(.tap(.matchPairs)))
+        let kinds = choiceOnly.tapChallenges(for: word).compactMap { c -> Quiz.Kind? in
+            if case .tap(let kind) = c { kind } else { nil }
+        }
+        #expect(Set(kinds).isSubset(of: QuizFormat.multipleChoice.tapKinds) && !kinds.isEmpty)
+        #expect(matchingOnly.tapChallenges(for: word).contains(.tap(.matchPairs)))
+        #expect(!speakingOnly.tapChallenges(for: word).isEmpty)  // falls back for short words
+    }
+    var rng = SystemRandomNumberGenerator()
+    let plan = speakingOnly.plan([twoCharWord], using: &rng)
+    #expect(plan.allSatisfy { $0.isSpeech })
+}
+
+@Test func tapChallengesAreNeverEmpty() {
+    let planner = ChallengePlanner(maker: QuizMaker(library: library), formats: [.speaking, .multipleChoice])
+    for word in library.words {
         #expect(!planner.tapChallenges(for: word).isEmpty)
     }
 }
