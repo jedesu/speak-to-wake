@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mingo Privacy Policy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap">
+<style>
+:root {
+  --ground: #F6F1EB; --card: #FFFFFF; --text: #2B2420; --muted: #6E625A;
+  --accent: #C24E2E; --line: #E8DED6;
+  --font: "Nunito", ui-rounded, system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #1E1916; --card: #2A2320; --text: #F3ECE6; --muted: #B5A89E;
+    --accent: #E8714F; --line: #3D332E; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #1E1916; --card: #2A2320; --text: #F3ECE6; --muted: #B5A89E;
+  --accent: #E8714F; --line: #3D332E; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--font);
+  font-size: 17px; line-height: 1.6; padding: 0 16px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 40px 0 64px; }
+h1 { font-size: clamp(2rem, 6vw, 2.8rem); font-weight: 900; line-height: 1.15; margin: 8px 0 8px; }
+h2 { font-size: 1.3rem; font-weight: 900; margin: 36px 0 10px; }
+p, li { margin: 0 0 12px; }
+ul { padding-left: 22px; margin: 0 0 12px; }
+a { color: var(--accent); font-weight: 700; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.back { font-weight: 800; text-decoration: none; }
+.muted { color: var(--muted); }
+.summary { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; margin-top: 24px; }
+.summary p:last-child, .summary ul:last-child { margin-bottom: 0; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+th { font-weight: 800; }
+.table-scroll { overflow-x: auto; }
+footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="./">← Mingo</a>
+<h1>Privacy Policy</h1>
+<p class="muted">Effective December 8, 2026</p>
+
+<div class="summary">
+<p><strong>The short version</strong></p>
+<ul>
+<li>Your voice never leaves your phone. Speech is checked on the device.</li>
+<li>If you make an account, we store your email and your learning progress so it’s saved across phones.</li>
+<li>No ads, no tracking, no selling your data.</li>
+<li>You can delete your account and its data from inside the app at any time.</li>
+</ul>
+</div>
+
+<h2>Who we are</h2>
+<p>Mingo is an iPhone alarm app that turns off when you answer a few vocabulary questions. It is a student project. In this policy, “we” means the Mingo team.</p>
+
+<h2>What we collect</h2>
+<div class="table-scroll">
+<table>
+<tr><th>Data</th><th>Why</th><th>Where it goes</th></tr>
+<tr><td>Email address (and your name, if you sign in with Google)</td><td>To create your account and send sign-in links</td><td>Supabase, our account and database provider</td></tr>
+<tr><td>Learning progress: which word sections you’ve learned, your review schedule, and your quiz answers</td><td>To save your progress and pick the right words for your alarm</td><td>Supabase, only if you have an account</td></tr>
+<tr><td>Alarms and settings</td><td>To run your alarms</td><td>Stays on your phone</td></tr>
+</table>
+</div>
+<p>You can use the first section of Mingo without an account. In that case your progress stays on your phone only.</p>
+
+<h2>What we don’t collect</h2>
+<ul>
+<li><strong>Your voice.</strong> When you speak a word, Apple’s on-device speech recognition checks it on your phone. No audio or transcript is sent to us or stored.</li>
+<li><strong>Payment details.</strong> Mingo Pro is bought through Apple. Apple handles your payment, and we never see your card or Apple ID details. We only learn whether your subscription is active.</li>
+<li><strong>Location, contacts, photos or advertising IDs.</strong> Mingo doesn’t ask for them.</li>
+<li><strong>Analytics or tracking.</strong> Mingo has no ads and no third-party analytics, and doesn’t track you across apps or websites.</li>
+</ul>
+
+<h2>Permissions Mingo asks for</h2>
+<ul>
+<li><strong>Alarms</strong>, to ring at the time you set.</li>
+<li><strong>Microphone and speech recognition</strong>, to check the words you say. You can turn speaking off and use tap quizzes only.</li>
+<li><strong>Notifications</strong>, for alarm backups and a reminder before a free trial ends.</li>
+</ul>
+
+<h2>Who we share data with</h2>
+<p>We don’t sell or rent your data. We only use these services to run the app:</p>
+<ul>
+<li><strong>Supabase</strong> stores accounts and synced progress.</li>
+<li><strong>Google</strong>, if you choose “Sign in with Google”.</li>
+<li><strong>Apple</strong> handles purchases, speech recognition (on your device) and notifications.</li>
+<li><strong>An email delivery service</strong> sends sign-in links to your email address.</li>
+</ul>
+<p>We may share information if the law requires it.</p>
+
+<h2>Keeping and deleting your data</h2>
+<p>We keep your account data while your account exists. To delete it, open Mingo and go to <strong>Settings → Account → Delete account</strong>. This permanently deletes your account and your synced progress from our servers. Data stored only on your phone is removed when you delete the app.</p>
+
+<h2>Security</h2>
+<p>Data is sent over encrypted connections (HTTPS). Your sign-in session is stored in your phone’s Keychain. Each account can only read its own data.</p>
+
+<h2>Children</h2>
+<p>Mingo is not meant for children under 13, and we don’t knowingly collect data from them. If you think a child has made an account, contact us and we will delete it.</p>
+
+<h2>Changes to this policy</h2>
+<p>If we change this policy, we will update this page and the date at the top.</p>
+
+<h2>Contact</h2>
+<p>Questions or requests: <a href="https://github.com/jedesu/speak-to-wake/issues">open an issue on our GitHub page</a>.</p>
+
+<footer class="muted"><p>Mingo · <a href="./">Home</a></p></footer>
+</div>
+</body>
+</html>
